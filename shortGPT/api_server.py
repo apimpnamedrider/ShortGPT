@@ -49,7 +49,7 @@ def _run(command, timeout=900):
                     output.append(line)
                     if len(output) > 3000:
                         output = output[-2000:]
-                    match = re.search(r"(?:MECHCGI|FERN)_PROGRESS\s+(\d+)\s+(\d+)", line)
+                    match = re.search(r"SHORTSFORGE_PROGRESS\s+(\d+)\s+(\d+)", line)
                     job_id = getattr(_JOB_CONTEXT, "job_id", None)
                     if match and job_id:
                         current, total = int(match.group(1)), max(1, int(match.group(2)))
@@ -311,7 +311,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
                              for scene in scenes).strip()
         if not narration:
             raise ValueError("The storyboard has no narration text.")
-        _set_job_stage("Generating offline narration", 5)
+        _set_job_stage("Generating Edge neural narration", 5)
         asyncio.run(_make_voice(narration, "", audio_path, language))
 
         _set_job_stage("Building topic-specific animated CGI", 8)
