@@ -103,12 +103,17 @@ def make_planet(name,loc,r,accent):
     make_orbit(name,loc,r*1.48,"white")
 
 def make_cell(name,loc,accent):
-    shell=sphere(name+" membrane",loc,(.78,.48,.78),accent)
-    shell.modifiers.new("Membrane surface detail","WIREFRAME").thickness=.025
-    sphere(name+" nucleus",(loc[0],loc[1]-.05,loc[2]),(.28,.3,.28),"amber")
+    # Build a readable biological cell, not a wireframe globe.
+    shell=sphere(name+" outer membrane",loc,(.78,.48,.78),accent)
+    shell.name=name+" solid cell membrane"
+    sphere(name+" cytoplasm",(loc[0],loc[1]-.08,loc[2]),(.66,.39,.66),"green")
+    sphere(name+" nucleus",(loc[0],loc[1]-.18,loc[2]),(.27,.24,.27),"amber")
     for i in range(6):
         a=2*math.pi*i/6
-        sphere(name+" organelle "+str(i+1),(loc[0]+math.cos(a)*.48,loc[1]-.08,loc[2]+math.sin(a)*.48),(.12,.1,.19),"green")
+        organelle=sphere(name+" organelle "+str(i+1),
+            (loc[0]+math.cos(a)*.43,loc[1]-.22,loc[2]+math.sin(a)*.43),
+            (.105,.085,.16),"red" if i%2 else "cyan")
+        organelle.rotation_euler.y=a
 
 def make_leaf(name,loc,accent,angle=0):
     leaf=sphere(name+" blade",loc,(.62,.10,.25),accent)
@@ -249,15 +254,8 @@ for idx,sc in enumerate(SCENES):
     for j,label in enumerate(labels):
         obj=component(label,j,accent_for(label),visual+" "+illustration+" "+narration,TOPIC)
     group=list(set(bpy.context.scene.objects)-before_objects)
-    # Narrative-requested cutaways get a visible transparent technical shell around the model.
-    cutaway_text=(visual+" "+illustration+" "+animation+" "+narration).lower()
-    if any(k in cutaway_text for k in ["cutaway","cross-section","cross section","inside","internal","transparent","layers","beneath"]):
-        if group:
-            center=sum((o.location for o in group), Vector((0,0,0)))/len(group)
-            shell=sphere("Narrative cutaway transparent shell",(center.x,center.y,center.z),(1.28,.035,1.28),"cyan")
-            shell.name="Narrative cutaway wireframe shell"
-            wire=shell.modifiers.new("Open transparent cutaway lines","WIREFRAME"); wire.thickness=.012
-            group.append(shell)
+    # Do not wrap unrelated scene parts in a generic spherical wireframe.
+    # A cutaway must be represented by the subject's own components, not a decorative globe.
     # Each scene gets a distinct physical arrangement and its own action.
     exploded=any(k in (visual+" "+illustration+" "+animation).lower() for k in ["explode","separate","apart","disassemble","reveal"])
     for j,obj in enumerate(group):
@@ -313,7 +311,7 @@ for idx,sc in enumerate(SCENES):
     CAMERA.keyframe_insert(data_path="location",frame=end); CAMERA.keyframe_insert(data_path="rotation_euler",frame=end)
 
 # Studio ground and lighting
-cube("Neutral studio floor",(0,0,-2.5),(200,200,.12),"ivory",0)
+cube("Dark cinematic studio floor",(0,0,-2.5),(200,200,.12),"dark",0)
 for loc,power,color,size in [((1,-6,7),1250,(.72,.82,1),6),((-4,3,3),1400,(.28,.45,1),5),((4,2,-.2),650,(1,.48,.2),3)]:
     bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.data.energy=power; l.data.color=color; l.data.shape="DISK"; l.data.size=size
     l.rotation_euler=(Vector((0,0,0))-l.location).to_track_quat("-Z","Y").to_euler()
