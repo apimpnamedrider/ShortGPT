@@ -9,7 +9,8 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY forge-requirements.txt .
-RUN pip install --no-cache-dir -r forge-requirements.txt
+RUN pip install --no-cache-dir -r forge-requirements.txt \
+    && python -c "import edge_tts; print('Edge TTS import OK')"
 
 COPY . /app
 
