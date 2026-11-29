@@ -377,7 +377,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
             blender, "--background", "--threads", "1", "--python", str(renderer), "--",
             "--topic", topic, "--storyboard", str(storyboard_path),
             "--output", str(silent_path), "--fps", "12", "--seconds", "60",
-            "--width", "480", "--height", "854"
+            "--width", "540", "--height", "960"
         ], timeout=1800)
         if not silent_path.is_file() or silent_path.stat().st_size < 10000:
             raise RuntimeError("Blender did not produce a valid silent CGI video.")
