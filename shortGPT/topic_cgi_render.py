@@ -1,4 +1,4 @@
-"""Storyboard-driven Fern-inspired 3D CGI renderer for Shorts Forge."""
+"""Storyboard-driven procedural 3D CGI renderer for Shorts Forge."""
 import bpy, math, json, sys, hashlib
 from mathutils import Vector
 
@@ -37,7 +37,6 @@ MAT={
  "red":material("Biological accent",(.62,.08,.11),.05,.38),
  "white":material("Highlight",(.9,.92,.88),.12,.3)
 }
-ACCENTS=["blue","amber","cyan","green","red","blue","amber","cyan","green","red"]
 def finish(o,mat,bevel=0):
     o.data.materials.append(MAT[mat])
     if bevel and o.type=="MESH":
@@ -67,10 +66,37 @@ def gear(name,loc,r,mat):
         a=2*math.pi*i/12
         cube(name+" tooth",(loc[0]+math.cos(a)*r*.92,loc[1],loc[2]+math.sin(a)*r*.92),(r*.32,.22,r*.24),mat,.025)
     return base
+def accent_for(label):
+    t=label.lower()
+    if any(k in t for k in ["sun","star","heat","energy","solar"]): return "amber"
+    if any(k in t for k in ["leaf","root","plant","chloroplast","stem"]): return "green"
+    if any(k in t for k in ["blood","heart","artery","vein","lava","magma"]): return "red"
+    if any(k in t for k in ["water","ocean","river","planet","moon","atmosphere"]): return "blue"
+    if any(k in t for k in ["circuit","signal","electric","processor","sensor"]): return "cyan"
+    return "metal"
+
 def component(label,i,accent,scene_text):
     t=label.lower(); x=((i%3)-1)*1.0; z=((i//3)-.5)*.85
     metal="metal" if i%2==0 else "ivory"
-    if any(k in t for k in ["gear","tooth","sprocket","wheel"]): return gear(label,(x,0,z),.52,accent)
+    if any(k in t for k in ["gear","tooth","sprocket","wheel","planetary"]): return gear(label,(x,0,z),.52,accent)
+    if any(k in t for k in ["orbit","orbital path"]): return torus(label,(x,0,z),.72,.025,accent,(math.pi/2,0,0))
+    if any(k in t for k in ["sun","star core","stellar core"]): return sphere(label,(x,0,z),(.52,.52,.52),"amber")
+    if any(k in t for k in ["planet","moon","earth"]): return sphere(label,(x,0,z),(.42,.42,.42),accent)
+    if "atmosphere" in t:
+        o=sphere(label,(x,0,z),(.62,.62,.62),"cyan")
+        wire=o.modifiers.new("Atmosphere shell","WIREFRAME"); wire.thickness=.012
+        return o
+    if any(k in t for k in ["piston","cylinder","crankshaft","rotor","clutch","valve body","torque converter"]):
+        base=cyl(label,(x,0,z),.34,.72,accent)
+        if any(k in t for k in ["clutch","torque"]): torus(label+" outer ring",(x,0,z),.42,.07,"metal")
+        return base
+    if any(k in t for k in ["processor","microchip","chip"]):
+        base=cube(label,(x,0,z),(.68,.16,.68),"metal",.06)
+        for k in range(4):
+            line(label+" pin "+str(k),[(x-.42+k*.28,-.02,z-.45),(x-.42+k*.28,-.02,z-.62)],"metal",.018)
+        return base
+    if any(k in t for k in ["battery","display","screen","circuit board","device casing"]):
+        return cube(label,(x,0,z),(.9,.12,.65),accent,.045)
     if any(k in t for k in ["shaft","axle","rod","stem","pipe","vessel","tube"]):
         return cyl(label,(x,0,z),.13,1.45,accent,(0,math.pi/2,0))
     if any(k in t for k in ["bearing","ring","orbit","membrane","cell wall"]):
@@ -86,8 +112,12 @@ def component(label,i,accent,scene_text):
         return sphere(label+" lobe",(x+.25,0,z+.15),(.3,.25,.25),accent)
     if any(k in t for k in ["housing","case","shell","crust","chassis","wall"]):
         return cube(label,(x,0,z),(.9,.32,.72),metal,.12)
-    if any(k in t for k in ["heart","organ","muscle","brain","flower","fruit"]):
-        return sphere(label,(x,0,z),(.52,.38,.62),"red" if "heart" in t or "muscle" in t else accent)
+    if any(k in t for k in ["heart","organ","muscle","brain","flower","fruit","chamber","lung"]):
+        return sphere(label,(x,0,z),(.52,.38,.62),"red" if any(k in t for k in ["heart","muscle","chamber","blood"]) else accent)
+    if any(k in t for k in ["water","ocean","river","droplet","rain"]):
+        return sphere(label,(x,0,z),(.3,.3,.42),"blue")
+    if any(k in t for k in ["soil","ground layer","crust","rock","volcano"]):
+        return cube(label,(x,0,z),(.95,.35,.72),"metal",.08)
     if any(k in t for k in ["rock","mountain","volcano","core","crystal"]):
         return cone(label,(x,0,z),.58,.95,accent)
     # Distinct tangible form for otherwise unknown named components, never a repeated abstract orb.
@@ -97,19 +127,9 @@ def component(label,i,accent,scene_text):
     if shape==2: return cone(label,(x,0,z),.42,.8,metal)
     return sphere(label,(x,0,z),(.42,.24,.32),accent)
 
-def family():
-    if any(k in TOPIC for k in ["gear","engine","transmission","machine","vehicle","car","mechanical"]): return "mechanical"
-    if any(k in TOPIC for k in ["plant","tree","fern","flower","photosynthesis","forest"]): return "plant"
-    if any(k in TOPIC for k in ["heart","blood","body","anatomy","cell","dna"]): return "bio"
-    if any(k in TOPIC for k in ["space","planet","solar","star","moon","universe"]): return "space"
-    if any(k in TOPIC for k in ["water","cloud","weather","rain","ocean","cycle"]): return "water"
-    if any(k in TOPIC for k in ["volcano","lava","earth","geology","eruption"]): return "geo"
-    if any(k in TOPIC for k in ["phone","computer","chip","circuit","processor","technology"]): return "tech"
-    return "general"
-
-FAMILY=family(); scene_objects=[]
+scene_objects=[]
 for idx,sc in enumerate(SCENES):
-    accent=ACCENTS[idx]; start=idx*FPS*6+1; end=(idx+1)*FPS*6
+    start=idx*FPS*6+1; end=(idx+1)*FPS*6
     visual=str(sc.get("visual","")); illustration=str(sc.get("illustration","")); animation=str(sc.get("animation",""))
     camera_detail=str(sc.get("cameraDetail","")); narration=str(sc.get("voice") or sc.get("narration") or "")
     labels=sc.get("components") or []
@@ -119,44 +139,10 @@ for idx,sc in enumerate(SCENES):
     if not labels: labels=[visual[:60] or TOPIC, "Internal assembly", "Moving component"]
     before_objects=set(bpy.context.scene.objects)
     group=[]
-    if FAMILY=="mechanical":
-        # A real shaft/gear assembly is the base; scene-specific named parts are built around it.
-        gear("Drive gear %02d"%idx,(-.62,0,0),.72,"metal")
-        gear("Driven gear %02d"%idx,(.68,0,0),.54,accent)
-        cyl("Input shaft %02d"%idx,(-.62,0,-.78),.12,1.25,"ivory")
-        cyl("Output shaft %02d"%idx,(.68,0,.78),.12,1.25,"ivory")
-        if any(k in (visual+illustration+animation).lower() for k in ["cutaway","inside","internal","transparent","housing"]):
-            cube("Transparent cutaway frame %02d"%idx,(0,.42,0),(2.7,.08,2.2),"blue",.03)
-    elif FAMILY=="plant":
-        cyl("Main stem %02d"%idx,(0,0,0),.11,2.7,"green")
-        for j in range(5):
-            leaf=sphere("Leaf %02d-%02d"%(idx,j),((-.65 if j%2==0 else .65),0,-.8+j*.38),(.68,.12,.22),"green")
-            leaf.rotation_euler.y=(-.48 if j%2==0 else .48)
-        for j in range(4): line("Root %02d-%02d"%(idx,j),[(0,0,-1.25),((j-1.5)*.45,0,-2)],"amber",.035)
-    elif FAMILY=="bio":
-        sphere("Main tissue %02d"%idx,(0,0,0),(.8,.45,.92),"red")
-        for j in range(4):
-            cyl("Vessel %02d-%02d"%(idx,j),((j-1.5)*.38,0,.95),.13,.95,"blue" if j%2 else "red")
-    elif FAMILY=="space":
-        sphere("Central star %02d"%idx,(0,0,0),(.48,.48,.48),"amber")
-        for j in range(3):
-            torus("Orbital track %02d-%02d"%(idx,j),(0,0,0),.85+j*.5,.018,"ivory",(math.pi/2,0,0))
-            sphere("Orbiting planet %02d-%02d"%(idx,j),(.85+j*.5,0,0),(.18+j*.04,.18+j*.04,.18+j*.04),accent)
-    elif FAMILY=="water":
-        cube("Water surface %02d"%idx,(0,0,-.85),(3.5,1.8,.22),"blue",.08)
-        for j in range(4): line("Water flow %02d-%02d"%(idx,j),[(-1.2+j*.65,0,-.65),(-.8+j*.65,0,.05),(-.3+j*.65,0,.75)],"cyan",.03)
-        sphere("Cloud mass %02d"%idx,(.2,0,1.25),(.7,.32,.28),"white")
-    elif FAMILY=="geo":
-        cone("Rock formation %02d"%idx,(0,0,-.1),1.25,2.2,"metal")
-        torus("Crater lip %02d"%idx,(0,0,.95),.35,.08,"amber")
-        line("Lava flow %02d"%idx,[(0,0,.9),(.4,-.1,.25),(.8,-.12,-.8)],"red",.06)
-    elif FAMILY=="tech":
-        cube("Device enclosure %02d"%idx,(0,0,0),(1.65,.38,2.5),"metal",.12)
-        cube("Circuit board %02d"%idx,(0,-.24,0),(1.35,.08,2.15),"green",.04)
-        for j in range(5): line("Circuit trace %02d-%02d"%(idx,j),[(-.55+j*.26,-.31,-.8),(-.55+j*.26,-.31,.8)],"cyan",.018)
+    # Build each shot from its own storyboard component list; do not inject a repeated family template.
     # Add actual storyboard-named parts; this makes the ten beats visibly different.
     for j,label in enumerate(labels):
-        obj=component(label,j,accent,visual+" "+illustration)
+        obj=component(label,j,accent_for(label),visual+" "+illustration)
     group=list(set(bpy.context.scene.objects)-before_objects)
     # Each scene gets a distinct physical arrangement and its own action.
     exploded=any(k in (visual+" "+illustration+" "+animation).lower() for k in ["explode","separate","apart","disassemble","reveal"])
@@ -194,7 +180,7 @@ for idx,sc in enumerate(SCENES):
     CAMERA.keyframe_insert(data_path="location",frame=end); CAMERA.keyframe_insert(data_path="rotation_euler",frame=end)
 
 # Studio ground and lighting
-cube("Infinite charcoal studio",(0,0,-2.5),(200,200,.12),"dark",0)
+cube("Neutral studio floor",(0,0,-2.5),(200,200,.12),"ivory",0)
 for loc,power,color,size in [((1,-6,7),1250,(.72,.82,1),6),((-4,3,3),1400,(.28,.45,1),5),((4,2,-.2),650,(1,.48,.2),3)]:
     bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.data.energy=power; l.data.color=color; l.data.shape="DISK"; l.data.size=size
     l.rotation_euler=(Vector((0,0,0))-l.location).to_track_quat("-Z","Y").to_euler()
@@ -204,13 +190,14 @@ for obj in bpy.context.scene.objects:
             for kp in fc.keyframe_points: kp.interpolation="BEZIER"
 def progress(scene):
     fr=scene.frame_current
-    if fr%24==0 or fr==scene.frame_end: print("FERN_PROGRESS %d %d"%(fr,scene.frame_end),flush=True)
+    if fr%24==0 or fr==scene.frame_end: print("SHORTSFORGE_PROGRESS %d %d"%(fr,scene.frame_end),flush=True)
 bpy.app.handlers.frame_change_post.append(progress)
-scene=bpy.context.scene; scene.render.engine="BLENDER_WORKBENCH"
-scene.display.shading.light="STUDIO"; scene.display.shading.studio_light="paint.sl"; scene.display.shading.color_type="MATERIAL"
-scene.display.shading.show_shadows=True; scene.display.shading.show_cavity=True; scene.display.shading.cavity_type="BOTH"
-scene.display.shading.background_type="WORLD"; scene.display.shading.background_color=(.006,.01,.02)
-scene.world.color=(.006,.01,.02); scene.render.resolution_x=W; scene.render.resolution_y=H; scene.render.resolution_percentage=100
+scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
+scene.eevee.taa_render_samples=16
+scene.eevee.use_gtao=True; scene.eevee.gtao_distance=3; scene.eevee.gtao_factor=1.25
+scene.eevee.use_soft_shadows=True
+scene.display.shading.background_type="WORLD"; scene.display.shading.background_color=(.12,.13,.14)
+scene.world.color=(.12,.13,.14); scene.render.resolution_x=W; scene.render.resolution_y=H; scene.render.resolution_percentage=100
 scene.render.fps=FPS; scene.frame_start=1; scene.frame_end=FPS*SECONDS; scene.render.image_settings.file_format="FFMPEG"
 scene.render.ffmpeg.format="MPEG4"; scene.render.ffmpeg.codec="H264"; scene.render.ffmpeg.constant_rate_factor="MEDIUM"
 scene.render.ffmpeg.ffmpeg_preset="REALTIME"; scene.render.filepath=OUT; scene.render.threads_mode="FIXED"; scene.render.threads=1
