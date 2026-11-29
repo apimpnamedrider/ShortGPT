@@ -15,9 +15,9 @@ COPY . /app
 
 # Fail the image build early if the API and CGI renderer have Python syntax errors; verify Blender starts headlessly.
 RUN python -m py_compile /app/shortGPT/api_server.py /app/shortGPT/topic_cgi_render.py \
-    && python -c 'import json; json.dump({"scenes":[{"visual":"smoke test scene "+str(i),"illustration":"test","animation":"move","cameraDetail":"slow push","components":["Main body","Internal part","Output shaft"],"voice":"Test narration"} for i in range(10)]}, open("/tmp/shortsforge-smoke.json","w"))' \
+    && python -c 'import json; json.dump({"scenes":[{"visual":"automatic transmission component smoke test "+str(i),"illustration":"transmission assembly","animation":"separate and rotate","cameraDetail":"slow push","components":["Torque converter","Planetary gearset","Clutch pack","Hydraulic valve body"],"voice":"Test narration"} for i in range(10)]}, open("/tmp/shortsforge-smoke.json","w"))' \
     && blender --background --threads 1 --python /app/shortGPT/topic_cgi_render.py -- \
-       --topic "solar system" --storyboard /tmp/shortsforge-smoke.json \
+       --topic "automatic transmission" --storyboard /tmp/shortsforge-smoke.json \
        --output /tmp/shortsforge-topic-smoke.mp4 --fps 2 --seconds 1 --width 270 --height 480 \
     && ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/shortsforge-topic-smoke.mp4 \
     && rm -f /tmp/shortsforge-smoke.json /tmp/shortsforge-topic-smoke.mp4
