@@ -66,6 +66,63 @@ def gear(name,loc,r,mat):
         a=2*math.pi*i/12
         cube(name+" tooth",(loc[0]+math.cos(a)*r*.92,loc[1],loc[2]+math.sin(a)*r*.92),(r*.32,.22,r*.24),mat,.025)
     return base
+def ring_gear(name,loc,r,mat="metal"):
+    torus(name+" ring",loc,r,.085,mat)
+    for i in range(24):
+        a=2*math.pi*i/24
+        cube(name+" tooth",(loc[0]+math.cos(a)*r,loc[1],loc[2]+math.sin(a)*r),(.12,.18,.12),mat,.012)
+
+def planetary_gearset(name,loc,accent):
+    gear(name+" sun gear",loc,.22,"amber")
+    ring_gear(name+" ring gear",loc,.72,"metal")
+    for i in range(3):
+        a=2*math.pi*i/3
+        px=loc[0]+math.cos(a)*.43
+        pz=loc[2]+math.sin(a)*.43
+        gear(name+" planet gear "+str(i+1),(px,loc[1],pz),.16,accent)
+        line(name+" carrier arm "+str(i+1),[loc,(px,loc[1],pz)],"metal",.035)
+    cyl(name+" carrier hub",loc,.12,.32,"ivory")
+
+def clutch_pack(name,loc,accent):
+    for i in range(7):
+        z=loc[2]+(i-3)*.105
+        material_name=accent if i%2==0 else "metal"
+        cyl(name+" friction plate "+str(i+1),(loc[0],loc[1],z),.48,.045,material_name)
+        torus(name+" plate edge "+str(i+1),(loc[0],loc[1],z),.44,.018,"ivory" if i%2 else "metal")
+
+def torque_converter(name,loc,accent):
+    torus(name+" outer shell",loc,.62,.12,"metal")
+    torus(name+" inner stator",loc,.34,.075,accent)
+    cyl(name+" central hub",loc,.18,.48,"ivory")
+    for i in range(10):
+        a=2*math.pi*i/10
+        p1=(loc[0]+math.cos(a)*.22,loc[1],loc[2]+math.sin(a)*.22)
+        p2=(loc[0]+math.cos(a+.35)*.54,loc[1],loc[2]+math.sin(a+.35)*.54)
+        line(name+" impeller vane "+str(i+1),[p1,p2],"amber",.035)
+
+def valve_body(name,loc,accent):
+    cube(name+" manifold block",loc,(1.15,.24,.72),"metal",.06)
+    for i in range(4):
+        x=loc[0]-.42+i*.28
+        cyl(name+" solenoid "+str(i+1),(x,loc[1]-.18,loc[2]+.5),.075,.42,accent)
+        torus(name+" valve bore "+str(i+1),(x,loc[1]-.02,loc[2]),.095,.018,"ivory",(math.pi/2,0,0))
+    for i in range(3):
+        line(name+" hydraulic passage "+str(i+1),[(loc[0]-.48,loc[1]-.14,loc[2]-.18+i*.16),(loc[0]+.48,loc[1]-.14,loc[2]-.18+i*.16)],"blue",.025)
+
+def piston_assembly(name,loc,accent):
+    cyl(name+" piston crown",loc,.34,.24,accent)
+    for i in range(3):
+        torus(name+" piston ring "+str(i+1),(loc[0],loc[1],loc[2]+.08-i*.07),.33,.018,"metal")
+    cyl(name+" connecting rod",(loc[0],loc[1],loc[2]-.48),.085,.62,"metal")
+    torus(name+" wrist pin",(loc[0],loc[1],loc[2]-.12),.13,.035,"ivory",(math.pi/2,0,0))
+
+def crankshaft_assembly(name,loc,accent):
+    cyl(name+" main shaft",loc,.11,1.35,"metal",(0,math.pi/2,0))
+    for i in (-1,1):
+        offset=(loc[0]+i*.36,loc[1],loc[2]+i*.22)
+        cyl(name+" crank web",offset,.22,.12,accent,(0,math.pi/2,0))
+        cyl(name+" crank pin",(offset[0],offset[1],offset[2]-.2),.09,.34,"ivory",(0,math.pi/2,0))
+
 def accent_for(label):
     t=label.lower()
     if any(k in t for k in ["sun","star","heat","energy","solar"]): return "amber"
@@ -78,7 +135,13 @@ def accent_for(label):
 def component(label,i,accent,scene_text):
     t=label.lower(); x=((i%3)-1)*1.0; z=((i//3)-.5)*.85
     metal="metal" if i%2==0 else "ivory"
-    if any(k in t for k in ["gear","tooth","sprocket","wheel","planetary"]): return gear(label,(x,0,z),.52,accent)
+    if "planetary gearset" in t: return planetary_gearset(label,(x,0,z),accent)
+    if "clutch pack" in t: return clutch_pack(label,(x,0,z),accent)
+    if "torque converter" in t: return torque_converter(label,(x,0,z),accent)
+    if "valve body" in t: return valve_body(label,(x,0,z),accent)
+    if "piston" in t: return piston_assembly(label,(x,0,z),accent)
+    if "crankshaft" in t: return crankshaft_assembly(label,(x,0,z),accent)
+    if any(k in t for k in ["gear","tooth","sprocket","wheel"]): return gear(label,(x,0,z),.52,accent)
     if any(k in t for k in ["orbit","orbital path"]): return torus(label,(x,0,z),.72,.025,accent,(math.pi/2,0,0))
     if any(k in t for k in ["sun","star core","stellar core"]): return sphere(label,(x,0,z),(.52,.52,.52),"amber")
     if any(k in t for k in ["planet","moon","earth"]): return sphere(label,(x,0,z),(.42,.42,.42),accent)
@@ -86,10 +149,7 @@ def component(label,i,accent,scene_text):
         o=sphere(label,(x,0,z),(.62,.62,.62),"cyan")
         wire=o.modifiers.new("Atmosphere shell","WIREFRAME"); wire.thickness=.012
         return o
-    if any(k in t for k in ["piston","cylinder","crankshaft","rotor","clutch","valve body","torque converter"]):
-        base=cyl(label,(x,0,z),.34,.72,accent)
-        if any(k in t for k in ["clutch","torque"]): torus(label+" outer ring",(x,0,z),.42,.07,"metal")
-        return base
+    if any(k in t for k in ["cylinder","rotor"]): return cyl(label,(x,0,z),.34,.72,accent)
     if any(k in t for k in ["processor","microchip","chip"]):
         base=cube(label,(x,0,z),(.68,.16,.68),"metal",.06)
         for k in range(4):
