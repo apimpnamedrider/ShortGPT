@@ -1,9 +1,9 @@
-# Shorts Forge worker: offline narration and topic-aware local Blender CGI; no paid generation APIs.
+# Shorts Forge worker: Edge neural narration and storyboard-directed local Blender CGI; no paid video-generation APIs.
 FROM python:3.10-slim-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ffmpeg fonts-dejavu-core espeak-ng blender libegl1 libgl1-mesa-dri libglx-mesa0 \
+        ffmpeg fonts-dejavu-core blender libegl1 libgl1-mesa-dri libglx-mesa0 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
