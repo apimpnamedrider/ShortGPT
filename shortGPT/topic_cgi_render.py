@@ -117,6 +117,7 @@ for idx,sc in enumerate(SCENES):
     if not isinstance(labels,list): labels=[]
     labels=[str(v)[:80] for v in labels if str(v).strip()][:8]
     if not labels: labels=[visual[:60] or TOPIC, "Internal assembly", "Moving component"]
+    before_objects=set(bpy.context.scene.objects)
     group=[]
     if FAMILY=="mechanical":
         # A real shaft/gear assembly is the base; scene-specific named parts are built around it.
@@ -156,7 +157,7 @@ for idx,sc in enumerate(SCENES):
     # Add actual storyboard-named parts; this makes the ten beats visibly different.
     for j,label in enumerate(labels):
         obj=component(label,j,accent,visual+" "+illustration)
-        group.append(obj)
+    group=list(set(bpy.context.scene.objects)-before_objects)
     # Each scene gets a distinct physical arrangement and its own action.
     exploded=any(k in (visual+" "+illustration+" "+animation).lower() for k in ["explode","separate","apart","disassemble","reveal"])
     for j,obj in enumerate(group):
