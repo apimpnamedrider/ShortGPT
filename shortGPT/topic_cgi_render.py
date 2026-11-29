@@ -249,21 +249,47 @@ for idx,sc in enumerate(SCENES):
     for j,label in enumerate(labels):
         obj=component(label,j,accent_for(label),visual+" "+illustration+" "+narration,TOPIC)
     group=list(set(bpy.context.scene.objects)-before_objects)
+    # Narrative-requested cutaways get a visible transparent technical shell around the model.
+    cutaway_text=(visual+" "+illustration+" "+animation+" "+narration).lower()
+    if any(k in cutaway_text for k in ["cutaway","cross-section","cross section","inside","internal","transparent","layers","beneath"]):
+        if group:
+            center=sum((o.location for o in group), Vector((0,0,0)))/len(group)
+            shell=sphere("Narrative cutaway transparent shell",(center.x,center.y,center.z),(1.28,.035,1.28),"cyan")
+            shell.name="Narrative cutaway wireframe shell"
+            wire=shell.modifiers.new("Open transparent cutaway lines","WIREFRAME"); wire.thickness=.012
+            group.append(shell)
     # Each scene gets a distinct physical arrangement and its own action.
     exploded=any(k in (visual+" "+illustration+" "+animation).lower() for k in ["explode","separate","apart","disassemble","reveal"])
     for j,obj in enumerate(group):
         base=obj.location.copy()
         obj.keyframe_insert(data_path="location",frame=start)
         obj.keyframe_insert(data_path="rotation_euler",frame=start)
+        base_scale=obj.scale.copy()
+        motion_text=(visual+" "+illustration+" "+animation+" "+narration).lower()
         if exploded:
-            obj.location.x += ((j%3)-1)*.7
-            obj.location.z += ((j//3)-.5)*.6
+            direction=Vector((base.x,0,base.z))
+            if direction.length < .1: direction=Vector((0,0,1))
+            direction.normalize()
+            obj.location += direction*.72
+        elif any(k in motion_text for k in ["flow","rise","fall","launch","move","travel","expand"]):
+            obj.location.z += .32 if j%2==0 else -.24
+            obj.rotation_euler.y += .12
+        elif any(k in motion_text for k in ["orbit","rotate","spin","turn","cycle","revolve"]):
+            obj.rotation_euler.y += .72 if j%2==0 else -.72
+            obj.rotation_euler.z += .24
+        elif any(k in motion_text for k in ["pulse","beat","breathe","grow","shrink"]):
+            obj.scale=base_scale*1.16
         else:
-            obj.rotation_euler.z += (.28 if j%2 else -.28)
+            obj.rotation_euler.z += (.24 if j%2 else -.24)
+            obj.location.z += .10 if j%2==0 else -.08
         obj.keyframe_insert(data_path="location",frame=start+FPS*2)
         obj.keyframe_insert(data_path="rotation_euler",frame=start+FPS*2)
+        obj.keyframe_insert(data_path="scale",frame=start+FPS*2)
         obj.location=base
+        obj.rotation_euler=(0,0,0) if False else obj.rotation_euler
+        obj.scale=base_scale
         obj.keyframe_insert(data_path="location",frame=end)
+        obj.keyframe_insert(data_path="scale",frame=end)
         for fr in (start,end):
             obj.hide_render=(fr!=start); obj.keyframe_insert(data_path="hide_render",frame=fr)
         # hide at previous scene boundary and show for its own shot
