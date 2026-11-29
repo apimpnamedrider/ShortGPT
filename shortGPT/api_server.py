@@ -165,54 +165,28 @@ def _voice_candidates(language, preferred_voice):
     return unique
 
 
-def _local_voice_for(language):
-    code = {
-        "English": "en-za",
-        "Afrikaans": "af",
-        "Zulu": "zu",
-    }.get(str(language), "en")
-    try:
-        available = subprocess.run(
-            ["espeak-ng", "--voices"], capture_output=True, text=True,
-            timeout=10, check=True
-        ).stdout
-        matches = []
-        for line in available.splitlines():
-            fields = line.split()
-            if len(fields) >= 4 and fields[1].lower().startswith(code):
-                matches.append(fields[3])
-        if matches:
-            return matches[0]
-    except Exception:
-        pass
-    if code == "en-za":
-        return "en"
-    return None
-
 
 async def _make_voice(text, voice, audio_path, language="English"):
-    """Generate narration entirely offline; no cloud TTS requests or usage charges."""
-    local_voice = _local_voice_for(language) or "en"
-    wav_path = audio_path.with_suffix(".wav")
-    try:
-        wav_path.unlink(missing_ok=True)
-        subprocess.run(
-            ["espeak-ng", "-v", local_voice, "-s", "145", "-w", str(wav_path), str(text)],
-            capture_output=True, text=True, timeout=180, check=True
-        )
-        if not wav_path.is_file() or wav_path.stat().st_size < 1000:
-            raise RuntimeError("Offline speech engine produced an empty WAV.")
-        subprocess.run(
-            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(wav_path),
-             "-codec:a", "libmp3lame", "-q:a", "4", str(audio_path)],
-            capture_output=True, text=True, timeout=120, check=True
-        )
-        if not audio_path.is_file() or audio_path.stat().st_size < 1000:
-            raise RuntimeError("Offline speech conversion produced an empty audio file.")
-        print("Narration generated locally with espeak-ng voice " + local_voice + ".", flush=True)
-    finally:
-        wav_path.unlink(missing_ok=True)
+    """Generate narration with the original free Edge TTS neural voices."""
+    import edge_tts
 
+    candidates = _voice_candidates(language, voice)
+    if not candidates:
+        candidates = ["en-AU-WilliamNeural"]
+    errors = []
+    for candidate in candidates:
+        try:
+            audio_path.unlink(missing_ok=True)
+            communicate = edge_tts.Communicate(text, candidate)
+            await communicate.save(str(audio_path))
+            if audio_path.is_file() and audio_path.stat().st_size > 1000:
+                print("Narration generated with Edge TTS voice " + candidate + ".", flush=True)
+                return candidate
+            errors.append(candidate + ": Edge TTS returned an empty audio file")
+        except Exception as exc:
+            errors.append(candidate + ": " + str(exc)[:240])
+            audio_path.unlink(missing_ok=True)
+    raise RuntimeError("Edge TTS narration failed for all available voices: " + " | ".join(errors[-5:]))
 
 def _parse_scene_time(value, fallback_start, fallback_end):
     """Accept ranges such as 0-12s, 12–24s, or a plain duration."""
@@ -299,23 +273,6 @@ def get_render_job(job_id):
 
 
 
-def _write_captions(scenes, path):
-    lines = []
-    for index, scene in enumerate(scenes):
-        text = str(scene.get("voice") or scene.get("narration") or "").strip()
-        if not text:
-            continue
-        start = index * 6
-        end = start + 6
-        def stamp(seconds):
-            millis = int(round(seconds * 1000))
-            hours, millis = divmod(millis, 3600000)
-            minutes, millis = divmod(millis, 60000)
-            secs, millis = divmod(millis, 1000)
-            return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
-        lines.extend([str(index + 1), stamp(start) + " --> " + stamp(end), text, ""])
-    path.write_text("\n".join(lines), encoding="utf-8")
-
 
 def render_video(topic: str, language: str, token: str, storyboard_json: str = "") -> str:
     """Render a 60-second topic-aware procedural CGI Short locally, without paid generation APIs."""
@@ -342,7 +299,6 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
     silent_path = work_dir / "topic-cgi-silent.mp4"
     audio_path = work_dir / "narration.mp3"
     storyboard_path = work_dir / "storyboard.json"
-    captions_path = work_dir / "captions.srt"
     temporary_final = work_dir / "finished.tmp.mp4"
     # The render work directory is under /tmp while VIDEO_DIR is usually a
     # mounted Railway volume. A rename across those filesystems raises EXDEV.
@@ -351,7 +307,6 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
     destination_staging = VIDEO_DIR / (output_path.name + ".part")
     try:
         storyboard_path.write_text(json.dumps(storyboard, ensure_ascii=False), encoding="utf-8")
-        _write_captions(scenes, captions_path)
         narration = " ".join(str(scene.get("voice") or scene.get("narration") or "").strip()
                              for scene in scenes).strip()
         if not narration:
@@ -375,12 +330,11 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
         if not silent_path.is_file() or silent_path.stat().st_size < 10000:
             raise RuntimeError("Blender did not produce a valid silent CGI video.")
 
-        _set_job_stage("Assembling narration, captions and final MP4", 88)
-        subtitles_filter = "subtitles='" + str(captions_path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'") + "':force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101824,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=100'"
+        _set_job_stage("Assembling narration and final MP4", 88)
         _run([
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(silent_path), "-i", str(audio_path),
-            "-vf", subtitles_filter + ",scale=1080:1920:flags=lanczos,fps=24,format=yuv420p",
+            "-vf", "scale=1080:1920:flags=lanczos,fps=24,format=yuv420p",
             "-af", "apad=pad_dur=60,atrim=0:60",
             "-t", "60", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
             "-crf", "25", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
