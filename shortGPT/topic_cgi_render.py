@@ -326,7 +326,7 @@ def progress(scene):
     if fr%24==0 or fr==scene.frame_end: print("SHORTSFORGE_PROGRESS %d %d"%(fr,scene.frame_end),flush=True)
 bpy.app.handlers.frame_change_post.append(progress)
 scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
-scene.eevee.taa_render_samples=24
+scene.eevee.taa_render_samples=4
 scene.eevee.use_gtao=True; scene.eevee.gtao_distance=2.2; scene.eevee.gtao_factor=1.45
 scene.eevee.use_soft_shadows=True
 scene.display.shading.background_type="WORLD"; scene.display.shading.background_color=(.008,.012,.02)
