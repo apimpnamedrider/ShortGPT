@@ -72,57 +72,6 @@ def ring_gear(name,loc,r,mat="metal"):
         a=2*math.pi*i/24
         cube(name+" tooth",(loc[0]+math.cos(a)*r,loc[1],loc[2]+math.sin(a)*r),(.12,.18,.12),mat,.012)
 
-def planetary_gearset(name,loc,accent):
-    gear(name+" sun gear",loc,.22,"amber")
-    ring_gear(name+" ring gear",loc,.72,"metal")
-    for i in range(3):
-        a=2*math.pi*i/3
-        px=loc[0]+math.cos(a)*.43
-        pz=loc[2]+math.sin(a)*.43
-        gear(name+" planet gear "+str(i+1),(px,loc[1],pz),.16,accent)
-        line(name+" carrier arm "+str(i+1),[loc,(px,loc[1],pz)],"metal",.035)
-    cyl(name+" carrier hub",loc,.12,.32,"ivory")
-
-def clutch_pack(name,loc,accent):
-    for i in range(7):
-        z=loc[2]+(i-3)*.105
-        material_name=accent if i%2==0 else "metal"
-        cyl(name+" friction plate "+str(i+1),(loc[0],loc[1],z),.48,.045,material_name)
-        torus(name+" plate edge "+str(i+1),(loc[0],loc[1],z),.44,.018,"ivory" if i%2 else "metal")
-
-def torque_converter(name,loc,accent):
-    torus(name+" outer shell",loc,.62,.12,"metal")
-    torus(name+" inner stator",loc,.34,.075,accent)
-    cyl(name+" central hub",loc,.18,.48,"ivory")
-    for i in range(10):
-        a=2*math.pi*i/10
-        p1=(loc[0]+math.cos(a)*.22,loc[1],loc[2]+math.sin(a)*.22)
-        p2=(loc[0]+math.cos(a+.35)*.54,loc[1],loc[2]+math.sin(a+.35)*.54)
-        line(name+" impeller vane "+str(i+1),[p1,p2],"amber",.035)
-
-def valve_body(name,loc,accent):
-    cube(name+" manifold block",loc,(1.15,.24,.72),"metal",.06)
-    for i in range(4):
-        x=loc[0]-.42+i*.28
-        cyl(name+" solenoid "+str(i+1),(x,loc[1]-.18,loc[2]+.5),.075,.42,accent)
-        torus(name+" valve bore "+str(i+1),(x,loc[1]-.02,loc[2]),.095,.018,"ivory",(math.pi/2,0,0))
-    for i in range(3):
-        line(name+" hydraulic passage "+str(i+1),[(loc[0]-.48,loc[1]-.14,loc[2]-.18+i*.16),(loc[0]+.48,loc[1]-.14,loc[2]-.18+i*.16)],"blue",.025)
-
-def piston_assembly(name,loc,accent):
-    cyl(name+" piston crown",loc,.34,.24,accent)
-    for i in range(3):
-        torus(name+" piston ring "+str(i+1),(loc[0],loc[1],loc[2]+.08-i*.07),.33,.018,"metal")
-    cyl(name+" connecting rod",(loc[0],loc[1],loc[2]-.48),.085,.62,"metal")
-    torus(name+" wrist pin",(loc[0],loc[1],loc[2]-.12),.13,.035,"ivory",(math.pi/2,0,0))
-
-def crankshaft_assembly(name,loc,accent):
-    cyl(name+" main shaft",loc,.11,1.35,"metal",(0,math.pi/2,0))
-    for i in (-1,1):
-        offset=(loc[0]+i*.36,loc[1],loc[2]+i*.22)
-        cyl(name+" crank web",offset,.22,.12,accent,(0,math.pi/2,0))
-        cyl(name+" crank pin",(offset[0],offset[1],offset[2]-.2),.09,.34,"ivory",(0,math.pi/2,0))
-
 def accent_for(label):
     t=label.lower()
     if any(k in t for k in ["sun","star","heat","energy","solar"]): return "amber"
@@ -132,60 +81,156 @@ def accent_for(label):
     if any(k in t for k in ["circuit","signal","electric","processor","sensor"]): return "cyan"
     return "metal"
 
-def component(label,i,accent,scene_text):
-    t=label.lower(); x=((i%3)-1)*1.0; z=((i//3)-.5)*.85
-    metal="metal" if i%2==0 else "ivory"
-    if "planetary gearset" in t: return planetary_gearset(label,(x,0,z),accent)
-    if "clutch pack" in t: return clutch_pack(label,(x,0,z),accent)
-    if "torque converter" in t: return torque_converter(label,(x,0,z),accent)
-    if "valve body" in t: return valve_body(label,(x,0,z),accent)
-    if "piston" in t: return piston_assembly(label,(x,0,z),accent)
-    if "crankshaft" in t: return crankshaft_assembly(label,(x,0,z),accent)
-    if any(k in t for k in ["gear","tooth","sprocket","wheel"]): return gear(label,(x,0,z),.52,accent)
-    if any(k in t for k in ["orbit","orbital path"]): return torus(label,(x,0,z),.72,.025,accent,(math.pi/2,0,0))
-    if any(k in t for k in ["sun","star core","stellar core"]): return sphere(label,(x,0,z),(.52,.52,.52),"amber")
-    if any(k in t for k in ["planet","moon","earth"]): return sphere(label,(x,0,z),(.42,.42,.42),accent)
-    if "atmosphere" in t:
-        o=sphere(label,(x,0,z),(.62,.62,.62),"cyan")
-        wire=o.modifiers.new("Atmosphere shell","WIREFRAME"); wire.thickness=.012
+def topic_family(text):
+    t=text.lower()
+    if any(k in t for k in ["cell","dna","protein","heart","blood","plant","leaf","root","organ","lung","brain","photosynthesis","bacteria"]): return "life"
+    if any(k in t for k in ["planet","moon","star","sun","galaxy","orbit","space","nebula","black hole","solar system"]): return "space"
+    if any(k in t for k in ["water","ocean","river","rain","cloud","weather","ice","steam","wave","fluid"]): return "fluid"
+    if any(k in t for k in ["volcano","rock","mountain","earthquake","tectonic","crystal","mineral","geology","soil"]): return "earth"
+    if any(k in t for k in ["circuit","processor","computer","phone","signal","electric","battery","sensor","chip","technology"]): return "electronics"
+    if any(k in t for k in ["building","bridge","architecture","city","castle","pyramid","history","monument"]): return "structure"
+    if any(k in t for k in ["engine","machine","motor","gear","wheel","vehicle","mechanism","robot","pump","turbine"]): return "mechanical"
+    if any(k in t for k in ["atom","molecule","chemical","reaction","element","carbon","oxygen","hydrogen"]): return "chemistry"
+    return "general"
+
+def make_orbit(name,loc,r,mat="blue"):
+    torus(name+" orbital path",loc,r,.018,mat,(math.pi/2,0,0))
+
+def make_planet(name,loc,r,accent):
+    sphere(name+" body",loc,(r,r,r),accent)
+    shell=sphere(name+" atmospheric shell",loc,(r*1.055,r*1.055,r*1.055),"cyan")
+    shell.modifiers.new("Atmosphere wire detail","WIREFRAME").thickness=.012
+    make_orbit(name,loc,r*1.48,"white")
+
+def make_cell(name,loc,accent):
+    shell=sphere(name+" membrane",loc,(.78,.48,.78),accent)
+    shell.modifiers.new("Membrane surface detail","WIREFRAME").thickness=.025
+    sphere(name+" nucleus",(loc[0],loc[1]-.05,loc[2]),(.28,.3,.28),"amber")
+    for i in range(6):
+        a=2*math.pi*i/6
+        sphere(name+" organelle "+str(i+1),(loc[0]+math.cos(a)*.48,loc[1]-.08,loc[2]+math.sin(a)*.48),(.12,.1,.19),"green")
+
+def make_leaf(name,loc,accent,angle=0):
+    leaf=sphere(name+" blade",loc,(.62,.10,.25),accent)
+    leaf.rotation_euler.y=angle
+    line(name+" central vein",[(loc[0]-.52,loc[1]-.04,loc[2]),(loc[0],loc[1]-.05,loc[2]+.02),(loc[0]+.52,loc[1]-.04,loc[2])],"ivory",.018)
+    for side in (-1,1):
+        for j in range(3):
+            x=loc[0]+(j-1)*.16
+            line(name+" vein",[(x,loc[1]-.05,loc[2]),(x+side*.12,loc[1]-.05,loc[2]+side*.13)],"green",.012)
+    return leaf
+
+def make_circuit(name,loc,accent):
+    cube(name+" substrate",loc,(1.25,.10,.92),"green",.035)
+    for i in range(5):
+        x=loc[0]-.48+i*.24
+        line(name+" copper trace",[(x,loc[1]-.07,loc[2]-.36),(x,loc[1]-.07,loc[2]+.35)],"amber",.018)
+    cube(name+" processor", (loc[0],loc[1]-.12,loc[2]),(.38,.12,.36),"metal",.035)
+    for i in range(4):
+        for side in (-1,1):
+            x=loc[0]+side*.28
+            z=loc[2]-.27+i*.18
+            cube(name+" contact",(x,loc[1]-.08,z),(.09,.035,.055),"ivory",.008)
+
+def make_vessel(name,loc,accent):
+    cyl(name+" transparent vessel",loc,.43,1.15,"cyan")
+    torus(name+" upper rim",(loc[0],loc[1],loc[2]+.57),.43,.035,"ivory")
+    torus(name+" lower rim",(loc[0],loc[1],loc[2]-.57),.43,.035,"ivory")
+    for i in range(5):
+        z=loc[2]-.38+i*.18
+        sphere(name+" fluid particle",(loc[0]+math.sin(i*1.7)*.18,loc[1]-.1,z),(.055,.055,.055),accent)
+
+def make_building(name,loc,accent):
+    cube(name+" foundation",(loc[0],loc[1],loc[2]-.42),(1.15,.48,.18),"metal",.025)
+    cube(name+" main structure",loc,(.88,.38,.78),"ivory",.025)
+    for i in range(4):
+        x=loc[0]-.34+i*.22
+        cube(name+" facade column",(x,loc[1]-.22,loc[2]),(.055,.10,.72),accent,.012)
+    cone(name+" roof",(loc[0],loc[1],loc[2]+.56),.68,.42,accent)
+
+def make_rock(name,loc,accent):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=.58,location=loc)
+    o=bpy.context.object; o.name=name+" faceted geology"; o.scale=(1,.62,.82)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    finish(o,accent)
+    return o
+
+def component(label,i,accent,scene_text,topic):
+    t=label.lower()
+    family=topic_family(topic+" "+scene_text+" "+label)
+    # A real noun in the storyboard determines the model; topic family supplies context only.
+    x=((i%3)-1)*.82
+    z=((i//3)-.5)*.72
+    loc=(x,0,z)
+    if any(k in t for k in ["planet","moon","earth","mars","jupiter","saturn"]):
+        make_planet(label,loc,.38,accent); return bpy.context.object
+    if any(k in t for k in ["orbit","orbital path","ring system"]):
+        return torus(label,loc,.62,.025,accent,(math.pi/2,0,0))
+    if any(k in t for k in ["cell","nucleus","organelle"]):
+        make_cell(label,loc,accent); return bpy.context.object
+    if any(k in t for k in ["leaf","petal","frond"]):
+        return make_leaf(label,loc,accent,(i%2-.5)*.6)
+    if any(k in t for k in ["root","branch","vein","nerve","vascular"]):
+        pts=[(x-.48,0,z-.42),(x-.18,0,z-.12),(x,0,z+.08),(x+.22,0,z+.34),(x+.5,0,z+.48)]
+        return line(label,pts,accent,.035)
+    if any(k in t for k in ["circuit board","motherboard","pcb","processor","microchip","chip"]):
+        make_circuit(label,loc,accent); return bpy.context.object
+    if any(k in t for k in ["vessel","tube","pipe","artery","vein","duct","canal"]):
+        make_vessel(label,loc,accent); return bpy.context.object
+    if any(k in t for k in ["building","tower","castle","temple","pyramid","monument","facade"]):
+        make_building(label,loc,accent); return bpy.context.object
+    if any(k in t for k in ["rock","mountain","crystal","mineral","meteor","asteroid"]):
+        return make_rock(label,loc,accent)
+    if any(k in t for k in ["gear","wheel","rotor","turbine","fan","sprocket"]):
+        return gear(label,loc,.43,accent)
+    if any(k in t for k in ["shaft","axle","rod","stem","piston","plunger"]):
+        return cyl(label,loc,.13,1.0,accent,(0,math.pi/2,0))
+    if any(k in t for k in ["heart","organ","brain","lung","muscle","fruit","flower"]):
+        o=sphere(label,loc,(.48,.38,.56),"red" if any(k in t for k in ["heart","blood","muscle"]) else accent)
+        for j in range(3):
+            a=2*math.pi*j/3
+            line(label+" branching detail",[(x,0,z),(x+math.cos(a)*.42,-.03,z+math.sin(a)*.42)],"red",.025)
         return o
-    if any(k in t for k in ["cylinder","rotor"]): return cyl(label,(x,0,z),.34,.72,accent)
-    if any(k in t for k in ["processor","microchip","chip"]):
-        base=cube(label,(x,0,z),(.68,.16,.68),"metal",.06)
-        for k in range(4):
-            line(label+" pin "+str(k),[(x-.42+k*.28,-.02,z-.45),(x-.42+k*.28,-.02,z-.62)],"metal",.018)
-        return base
-    if any(k in t for k in ["battery","display","screen","circuit board","device casing"]):
-        return cube(label,(x,0,z),(.9,.12,.65),accent,.045)
-    if any(k in t for k in ["shaft","axle","rod","stem","pipe","vessel","tube"]):
-        return cyl(label,(x,0,z),.13,1.45,accent,(0,math.pi/2,0))
-    if any(k in t for k in ["bearing","ring","orbit","membrane","cell wall"]):
-        return torus(label,(x,0,z),.48,.12,accent,(math.pi/2,0,0))
-    if any(k in t for k in ["leaf","petal","wing"]):
-        o=sphere(label,(x,0,z),(.62,.12,.24),"green"); o.rotation_euler.y=(-.45 if i%2 else .45); return o
-    if any(k in t for k in ["root","branch","nerve","wire","cable","trace"]):
-        return line(label,[(x-.5,0,z-.45),(x,0,z),(x+.42,0,z+.55)],accent,.035)
-    if any(k in t for k in ["planet","moon","star","cell","blood","atom","molecule","droplet"]):
-        return sphere(label,(x,0,z),(.35,.35,.35),accent)
-    if any(k in t for k in ["cloud","gas","steam","smoke"]):
-        sphere(label+" core",(x,0,z),(.42,.28,.28),"white")
-        return sphere(label+" lobe",(x+.25,0,z+.15),(.3,.25,.25),accent)
-    if any(k in t for k in ["housing","case","shell","crust","chassis","wall"]):
-        return cube(label,(x,0,z),(.9,.32,.72),metal,.12)
-    if any(k in t for k in ["heart","organ","muscle","brain","flower","fruit","chamber","lung"]):
-        return sphere(label,(x,0,z),(.52,.38,.62),"red" if any(k in t for k in ["heart","muscle","chamber","blood"]) else accent)
-    if any(k in t for k in ["water","ocean","river","droplet","rain"]):
-        return sphere(label,(x,0,z),(.3,.3,.42),"blue")
-    if any(k in t for k in ["soil","ground layer","crust","rock","volcano"]):
-        return cube(label,(x,0,z),(.95,.35,.72),"metal",.08)
-    if any(k in t for k in ["rock","mountain","volcano","core","crystal"]):
-        return cone(label,(x,0,z),.58,.95,accent)
-    # Distinct tangible form for otherwise unknown named components, never a repeated abstract orb.
+    if any(k in t for k in ["sun","star","core","nucleus"]):
+        return sphere(label,loc,(.5,.5,.5),"amber")
+    if any(k in t for k in ["cloud","gas","steam","smoke","nebula"]):
+        sphere(label+" volume A",(x-.16,0,z),(.35,.28,.32),"white")
+        return sphere(label+" volume B",(x+.16,0,z+.12),(.32,.25,.29),accent)
+    if any(k in t for k in ["water","ocean","wave","droplet","rain","ice"]):
+        o=sphere(label,loc,(.4,.16,.32),"blue")
+        o.scale=(.48,.18,.32)
+        return o
+    if any(k in t for k in ["atom","molecule","electron","chemical bond"]):
+        sphere(label+" nucleus",loc,(.18,.18,.18),"amber")
+        for j in range(3):
+            a=j*math.pi/3
+            torus(label+" electron orbit",loc,.4,.012,"cyan",(a,0,0))
+            sphere(label+" electron",(x+math.cos(a)*.4,-.03,z+math.sin(a)*.4),(.07,.07,.07),"white")
+        return bpy.context.object
+    if any(k in t for k in ["layer","stratum","crust","mantle","core","cross section"]):
+        return cube(label,loc,(1.0,.18,.24),accent,.025)
+    if any(k in t for k in ["housing","case","shell","chassis","frame","structure"]):
+        return cube(label,loc,(.9,.34,.68),accent,.07)
+    # Family-specific fallback creates a coherent physical model, not repeated random primitives.
+    if family=="life":
+        return make_leaf(label,loc,accent,(i%2-.5)*.45)
+    if family=="space":
+        make_planet(label,loc,.32,accent); return bpy.context.object
+    if family=="electronics":
+        make_circuit(label,loc,accent); return bpy.context.object
+    if family=="fluid":
+        return make_vessel(label,loc,accent)
+    if family=="earth":
+        return make_rock(label,loc,accent)
+    if family=="structure":
+        make_building(label,loc,accent); return bpy.context.object
+    if family=="mechanical":
+        return gear(label,loc,.42,accent)
     shape=i%4
-    if shape==0: return cube(label,(x,0,z),(.72,.42,.6),metal,.08)
-    if shape==1: return cyl(label,(x,0,z),.3,.72,accent)
-    if shape==2: return cone(label,(x,0,z),.42,.8,metal)
-    return sphere(label,(x,0,z),(.42,.24,.32),accent)
+    if shape==0: return cube(label,loc,(.72,.32,.6),accent,.06)
+    if shape==1: return cyl(label,loc,.28,.72,accent)
+    if shape==2: return cone(label,loc,.38,.72,accent)
+    return sphere(label,loc,(.38,.28,.34),accent)
 
 scene_objects=[]
 for idx,sc in enumerate(SCENES):
@@ -202,7 +247,7 @@ for idx,sc in enumerate(SCENES):
     # Build each shot from its own storyboard component list; do not inject a repeated family template.
     # Add actual storyboard-named parts; this makes the ten beats visibly different.
     for j,label in enumerate(labels):
-        obj=component(label,j,accent_for(label),visual+" "+illustration)
+        obj=component(label,j,accent_for(label),visual+" "+illustration+" "+narration,TOPIC)
     group=list(set(bpy.context.scene.objects)-before_objects)
     # Each scene gets a distinct physical arrangement and its own action.
     exploded=any(k in (visual+" "+illustration+" "+animation).lower() for k in ["explode","separate","apart","disassemble","reveal"])
@@ -226,14 +271,14 @@ for idx,sc in enumerate(SCENES):
             obj.hide_render=True; obj.keyframe_insert(data_path="hide_render",frame=start-1)
         scene_objects.append(obj)
     # Camera movement follows storyboard camera instruction, one deliberate axis per beat.
-    cam_loc=[(6.2,-8.8,4.8),(7.2,-8.2,3.9),(5.5,-9.5,5.6),(6.7,-10.2,4.2)][idx%4]
+    cam_loc=[(4.8,-8.6,3.6),(5.4,-8.2,3.1),(4.2,-9.0,4.1),(5.0,-9.2,3.4)][idx%4]
     if "top" in camera_detail.lower(): cam_loc=(0,-9,8)
     elif "left" in camera_detail.lower(): cam_loc=(-7,-9,4)
     elif "right" in camera_detail.lower(): cam_loc=(7,-9,4)
     elif "orbit" in camera_detail.lower(): cam_loc=(5.8,-8.8,5.5)
     target=Vector((0,0,0))
     if idx==0:
-        bpy.ops.object.camera_add(location=cam_loc); CAMERA=bpy.context.object; CAMERA.data.lens=48; bpy.context.scene.camera=CAMERA
+        bpy.ops.object.camera_add(location=cam_loc); CAMERA=bpy.context.object; CAMERA.data.lens=55; bpy.context.scene.camera=CAMERA
     CAMERA.location=cam_loc; CAMERA.rotation_euler=(target-CAMERA.location).to_track_quat("-Z","Y").to_euler()
     CAMERA.keyframe_insert(data_path="location",frame=start); CAMERA.keyframe_insert(data_path="rotation_euler",frame=start)
     CAMERA.location.x += (-.65 if idx%2 else .65); CAMERA.location.z += .25
@@ -253,11 +298,11 @@ def progress(scene):
     if fr%24==0 or fr==scene.frame_end: print("SHORTSFORGE_PROGRESS %d %d"%(fr,scene.frame_end),flush=True)
 bpy.app.handlers.frame_change_post.append(progress)
 scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
-scene.eevee.taa_render_samples=16
-scene.eevee.use_gtao=True; scene.eevee.gtao_distance=3; scene.eevee.gtao_factor=1.25
+scene.eevee.taa_render_samples=24
+scene.eevee.use_gtao=True; scene.eevee.gtao_distance=2.2; scene.eevee.gtao_factor=1.45
 scene.eevee.use_soft_shadows=True
-scene.display.shading.background_type="WORLD"; scene.display.shading.background_color=(.12,.13,.14)
-scene.world.color=(.12,.13,.14); scene.render.resolution_x=W; scene.render.resolution_y=H; scene.render.resolution_percentage=100
+scene.display.shading.background_type="WORLD"; scene.display.shading.background_color=(.008,.012,.02)
+scene.world.color=(.008,.012,.02); scene.render.resolution_x=W; scene.render.resolution_y=H; scene.render.resolution_percentage=100
 scene.render.fps=FPS; scene.frame_start=1; scene.frame_end=FPS*SECONDS; scene.render.image_settings.file_format="FFMPEG"
 scene.render.ffmpeg.format="MPEG4"; scene.render.ffmpeg.codec="H264"; scene.render.ffmpeg.constant_rate_factor="MEDIUM"
 scene.render.ffmpeg.ffmpeg_preset="REALTIME"; scene.render.filepath=OUT; scene.render.threads_mode="FIXED"; scene.render.threads=1
