@@ -16,9 +16,9 @@ COPY . /app
 
 # Fail the image build early if the API and CGI renderer have Python syntax errors; verify Blender starts headlessly.
 RUN python -m py_compile /app/shortGPT/api_server.py /app/shortGPT/topic_cgi_render.py \
-    && python -c 'import json; json.dump({"scenes":[{"visual":"automatic transmission component smoke test "+str(i),"illustration":"transmission assembly","animation":"separate and rotate","cameraDetail":"slow push","components":(["Torque converter","Planetary gearset","Clutch pack","Hydraulic valve body"] if i == 0 else ["Main housing","Input shaft","Output shaft"]),"voice":"Test narration"} for i in range(10)]}, open("/tmp/shortsforge-smoke.json","w"))' \
+    && python -c 'import json; json.dump({"scenes":[{"visual":"plant cell cutaway and photosynthesis process "+str(i),"illustration":"show chloroplasts, cell membrane and light absorption","animation":"explode layers and reveal internal structure","cameraDetail":"slow cinematic push","components":["Plant cell membrane","Nucleus","Chloroplast","Mitochondrion","Leaf vein","Water vessel"],"voice":"Light energy is captured inside the chloroplast."} for i in range(10)]}, open("/tmp/shortsforge-smoke.json","w"))' \
     && blender --background --threads 1 --python /app/shortGPT/topic_cgi_render.py -- \
-       --topic "automatic transmission" --storyboard /tmp/shortsforge-smoke.json \
+       --topic "plant cell and photosynthesis" --storyboard /tmp/shortsforge-smoke.json \
        --output /tmp/shortsforge-topic-smoke.mp4 --fps 2 --seconds 1 --width 270 --height 480 \
     && ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/shortsforge-topic-smoke.mp4 \
     && rm -f /tmp/shortsforge-smoke.json /tmp/shortsforge-topic-smoke.mp4
