@@ -1,5 +1,9 @@
 import asyncio
 import hmac
+import math
+import random
+import wave
+from array import array
 import json
 import os
 import re
@@ -188,6 +192,52 @@ async def _make_voice(text, voice, audio_path, language="English"):
             audio_path.unlink(missing_ok=True)
     raise RuntimeError("Edge TTS narration failed for all available voices: " + " | ".join(errors[-5:]))
 
+def _make_sfx_track(scenes, audio_path):
+    """Create subtle, scene-matched sound effects locally without paid audio APIs."""
+    sample_rate = 22050
+    frames_per_scene = sample_rate * 6
+    with wave.open(str(audio_path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(sample_rate)
+        for scene_index, scene in enumerate(scenes):
+            description = str(scene.get("sfx") or "").lower()
+            rng = random.Random(scene_index + 17)
+            samples = array("h")
+            previous_noise = 0.0
+            for frame in range(frames_per_scene):
+                t = frame / sample_rate
+                fade = min(1.0, t * 5.0, (6.0 - t) * 5.0)
+                value = 0.0
+                if any(word in description for word in ["heartbeat", "pulse"]):
+                    for beat_time in (0.35, 0.62, 1.35, 1.62, 2.35, 2.62, 3.35, 3.62, 4.35, 4.62, 5.35, 5.62):
+                        pulse = math.exp(-((t - beat_time) / 0.075) ** 2)
+                        value += 0.30 * pulse * math.sin(2 * math.pi * 58 * (t - beat_time))
+                elif any(word in description for word in ["click", "metal", "assembly", "mechanical", "engagement"]):
+                    for click_time in (0.45, 1.25, 2.05, 2.85, 3.65, 4.45, 5.25):
+                        click = math.exp(-max(0.0, t - click_time) * 28.0) if t >= click_time else 0.0
+                        value += 0.16 * click * math.sin(2 * math.pi * 920 * (t - click_time))
+                elif any(word in description for word in ["water", "liquid", "rain", "river", "flow"]):
+                    noise = rng.uniform(-1.0, 1.0)
+                    previous_noise = previous_noise * 0.88 + noise * 0.12
+                    value = previous_noise * (0.16 + 0.05 * math.sin(2 * math.pi * 0.35 * t))
+                elif any(word in description for word in ["whoosh", "sweep", "air", "wind", "vapor"]):
+                    noise = rng.uniform(-1.0, 1.0)
+                    envelope = math.sin(math.pi * t / 6.0) ** 1.5
+                    previous_noise = previous_noise * 0.72 + noise * 0.28
+                    value = previous_noise * 0.20 * envelope
+                elif any(word in description for word in ["rumble", "hum", "rotating", "engine", "solar"]):
+                    value = 0.12 * math.sin(2 * math.pi * 58 * t) + 0.045 * math.sin(2 * math.pi * 116 * t)
+                    value *= 0.75 + 0.25 * math.sin(2 * math.pi * 0.22 * t)
+                else:
+                    noise = rng.uniform(-1.0, 1.0)
+                    previous_noise = previous_noise * 0.92 + noise * 0.08
+                    value = 0.055 * previous_noise + 0.025 * math.sin(2 * math.pi * 180 * t)
+                sample = max(-0.32, min(0.32, value * fade))
+                samples.append(int(sample * 32767))
+            output.writeframes(samples.tobytes())
+
+
 def _parse_scene_time(value, fallback_start, fallback_end):
     """Accept ranges such as 0-12s, 12–24s, or a plain duration."""
     raw = str(value or "")
@@ -298,6 +348,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
     work_dir = Path(tempfile.mkdtemp(prefix="shortsforge-cgi-"))
     silent_path = work_dir / "topic-cgi-silent.mp4"
     audio_path = work_dir / "narration.mp3"
+    sfx_path = work_dir / "scene-sound-effects.wav"
     storyboard_path = work_dir / "storyboard.json"
     temporary_final = work_dir / "finished.tmp.mp4"
     # The render work directory is under /tmp while VIDEO_DIR is usually a
@@ -313,6 +364,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
             raise ValueError("The storyboard has no narration text.")
         _set_job_stage("Generating Edge neural narration", 5)
         asyncio.run(_make_voice(narration, "", audio_path, language))
+        _make_sfx_track(scenes, sfx_path)
 
         _set_job_stage("Building topic-specific animated CGI", 8)
         renderer = Path(__file__).with_name("topic_cgi_render.py")
@@ -333,11 +385,12 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
         _set_job_stage("Assembling narration and final MP4", 88)
         _run([
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(silent_path), "-i", str(audio_path),
+            "-i", str(silent_path), "-i", str(audio_path), "-i", str(sfx_path),
+            "-filter_complex", "[1:a]volume=1.0[narration];[2:a]volume=0.16[sfx];[narration][sfx]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]",
+            "-map", "0:v", "-map", "[aout]",
             "-vf", "scale=1080:1920:flags=lanczos,fps=24,format=yuv420p",
-            "-af", "apad=pad_dur=60,atrim=0:60",
             "-t", "60", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
-            "-crf", "25", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+            "-crf", "25", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
             "-movflags", "+faststart", str(temporary_final)
         ], timeout=1800)
         if not temporary_final.is_file():
