@@ -260,7 +260,8 @@ def start_render_job(topic, language, token, storyboard_json):
         _JOB_CONTEXT.job_id = job_id
         try:
             with _RENDER_JOBS_LOCK:
-                _RENDER_JOBS[job_id].update({"status": "queued", "stage": "Waiting for render slot",
+                waiting = sum(1 for item in _RENDER_JOBS.values() if item.get("status") == "queued")
+                _RENDER_JOBS[job_id].update({"status": "queued", "stage": "Waiting for render slot (queue position approx. %d)" % max(1, waiting),
                                              "progress": 1, "updatedAt": time.time()})
             # Serialize provider jobs so the worker does not overload memory or temporary storage.
             with _RENDER_SEMAPHORE:
@@ -317,7 +318,7 @@ def _write_captions(scenes, path):
 
 
 def render_video(topic: str, language: str, token: str, storyboard_json: str = "") -> str:
-    """Render a 60-second mechanical CGI Short locally, with no paid generation API."""
+    """Render a 60-second topic-aware procedural CGI Short locally, without paid generation APIs."""
     expected_token = os.environ.get("SHORTGPT_API_TOKEN", "")
     if not expected_token or not hmac.compare_digest(str(token or ""), expected_token):
         raise ValueError("Invalid worker token.")
@@ -338,7 +339,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
     _cleanup_old_outputs()
     output_path = VIDEO_DIR / ("shorts-forge-" + uuid.uuid4().hex + ".mp4")
     work_dir = Path(tempfile.mkdtemp(prefix="shortsforge-cgi-"))
-    silent_path = work_dir / "mechanical-cgi-silent.mp4"
+    silent_path = work_dir / "topic-cgi-silent.mp4"
     audio_path = work_dir / "narration.mp3"
     storyboard_path = work_dir / "storyboard.json"
     captions_path = work_dir / "captions.srt"
@@ -353,10 +354,10 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
         _set_job_stage("Generating offline narration", 5)
         asyncio.run(_make_voice(narration, "", audio_path, language))
 
-        _set_job_stage("Building animated mechanical CGI", 8)
-        renderer = Path(__file__).with_name("mechanical_cgi_render.py")
+        _set_job_stage("Building topic-specific animated CGI", 8)
+        renderer = Path(__file__).with_name("topic_cgi_render.py")
         if not renderer.is_file():
-            raise RuntimeError("The new mechanical CGI renderer is missing from the worker image.")
+            raise RuntimeError("The topic-aware CGI renderer is missing from the worker image.")
         blender = shutil.which("blender")
         if not blender:
             raise RuntimeError("Blender is not installed. The worker image must include Blender.")
