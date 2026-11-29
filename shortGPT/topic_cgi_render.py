@@ -265,6 +265,7 @@ for idx,sc in enumerate(SCENES):
         obj.keyframe_insert(data_path="location",frame=start)
         obj.keyframe_insert(data_path="rotation_euler",frame=start)
         base_scale=obj.scale.copy()
+        base_rotation=obj.rotation_euler.copy()
         motion_text=(visual+" "+illustration+" "+animation+" "+narration).lower()
         if exploded:
             direction=Vector((base.x,0,base.z))
@@ -286,9 +287,10 @@ for idx,sc in enumerate(SCENES):
         obj.keyframe_insert(data_path="rotation_euler",frame=start+FPS*2)
         obj.keyframe_insert(data_path="scale",frame=start+FPS*2)
         obj.location=base
-        obj.rotation_euler=(0,0,0) if False else obj.rotation_euler
+        obj.rotation_euler=base_rotation
         obj.scale=base_scale
         obj.keyframe_insert(data_path="location",frame=end)
+        obj.keyframe_insert(data_path="rotation_euler",frame=end)
         obj.keyframe_insert(data_path="scale",frame=end)
         for fr in (start,end):
             obj.hide_render=(fr!=start); obj.keyframe_insert(data_path="hide_render",frame=fr)
