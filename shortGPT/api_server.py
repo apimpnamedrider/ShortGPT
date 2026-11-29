@@ -344,6 +344,11 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
     storyboard_path = work_dir / "storyboard.json"
     captions_path = work_dir / "captions.srt"
     temporary_final = work_dir / "finished.tmp.mp4"
+    # The render work directory is under /tmp while VIDEO_DIR is usually a
+    # mounted Railway volume. A rename across those filesystems raises EXDEV.
+    # Copy into a staging file on the destination filesystem, validate it,
+    # then atomically rename within VIDEO_DIR.
+    destination_staging = VIDEO_DIR / (output_path.name + ".part")
     try:
         storyboard_path.write_text(json.dumps(storyboard, ensure_ascii=False), encoding="utf-8")
         _write_captions(scenes, captions_path)
@@ -384,7 +389,13 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
         if not temporary_final.is_file():
             raise RuntimeError("FFmpeg did not create the completed MP4.")
         _validate_mp4(temporary_final)
-        os.replace(str(temporary_final), str(output_path))
+        with temporary_final.open("rb") as source, destination_staging.open("wb") as destination:
+            shutil.copyfileobj(source, destination, length=1024 * 1024)
+            destination.flush()
+            os.fsync(destination.fileno())
+        _validate_mp4(destination_staging)
+        # Both paths now live on VIDEO_DIR's filesystem, so this rename is atomic.
+        os.replace(str(destination_staging), str(output_path))
         _validate_mp4(output_path)
         public_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "")
         if not public_domain:
@@ -392,6 +403,7 @@ def render_video(topic: str, language: str, token: str, storyboard_json: str = "
         return "https://" + public_domain + "/gradio_api/file=" + quote(str(output_path), safe="/")
     except Exception:
         output_path.unlink(missing_ok=True)
+        destination_staging.unlink(missing_ok=True)
         temporary_final.unlink(missing_ok=True)
         raise
     finally:
